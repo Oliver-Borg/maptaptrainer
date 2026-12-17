@@ -20,9 +20,10 @@ export class PlayController {
     private globe: Globe,
     private session: Session,
     private settings: Settings,
-    private onBordersChange: (on: boolean) => void,
+    private onSettingsChange: (s: Settings) => void,
   ) {
     globe.borders = settings.borders;
+    globe.satellite = settings.satellite;
     globe.stateLines = session.pool.stateLines;
     globe.onTap = (ll) => this.tap(ll);
     $("hud").hidden = false;
@@ -41,7 +42,16 @@ export class PlayController {
 
   toggleBorders() {
     this.globe.borders = !this.globe.borders;
-    this.onBordersChange(this.globe.borders);
+    this.settings.borders = this.globe.borders;
+    this.onSettingsChange(this.settings);
+    this.syncBordersBtn();
+    this.globe.requestDraw();
+  }
+
+  toggleSatellite() {
+    this.globe.satellite = !this.globe.satellite;
+    this.settings.satellite = this.globe.satellite;
+    this.onSettingsChange(this.settings);
     this.syncBordersBtn();
     this.globe.requestDraw();
   }
@@ -52,6 +62,8 @@ export class PlayController {
 
   private syncBordersBtn() {
     $("borders-btn").classList.toggle("on", this.globe.borders);
+    $("sat-btn").classList.toggle("on", this.globe.satellite);
+    $("attribution").hidden = !this.globe.satellite;
   }
 
   private startRound() {

@@ -13,7 +13,10 @@ async function main() {
   const data = await loadData();
   $("loading").hidden = true;
 
-  const globe = new Globe($<HTMLCanvasElement>("globe"), data);
+  const globe = new Globe($<HTMLCanvasElement>("globe"), data, $<HTMLCanvasElement>("sat"));
+  globe.satellite = loadSettings().satellite;
+  if (import.meta.env.DEV) (window as unknown as { __globe: Globe }).__globe = globe;
+  $("attribution").hidden = !globe.satellite;
   let settings = loadSettings();
   let play: PlayController | null = null;
 
@@ -26,8 +29,8 @@ async function main() {
       setup.hide();
       play?.destroy();
       const pool = buildPool(data, settings);
-      play = new PlayController(globe, new Session(pool, settings.difficulty), settings, (on) => {
-        settings.borders = on;
+      play = new PlayController(globe, new Session(pool, settings.difficulty), settings, (s) => {
+        settings = s;
         saveSettings(settings);
       });
     },
@@ -44,6 +47,7 @@ async function main() {
 
   $("menu-btn").addEventListener("click", () => setup.show(play !== null));
   $("borders-btn").addEventListener("click", () => play?.toggleBorders());
+  $("sat-btn").addEventListener("click", () => play?.toggleSatellite());
   $("recenter-btn").addEventListener("click", () => play?.resetView());
   $("zoom-in").addEventListener("click", () => globe.zoomBy(1.5));
   $("zoom-out").addEventListener("click", () => globe.zoomBy(1 / 1.5));
@@ -68,6 +72,7 @@ async function main() {
       e.preventDefault();
       play.action();
     } else if (e.key === "b" || e.key === "B") play.toggleBorders();
+    else if (e.key === "m" || e.key === "M") play.toggleSatellite();
     else if (e.key === "r" || e.key === "R") play.resetView();
     else if (e.key === "Escape") setup.show(true);
   });

@@ -8,6 +8,7 @@
   </head>
   <body>
     <div id="app">
+      <canvas id="sat"></canvas>
       <canvas id="globe"></canvas>
 
       <header id="hud" hidden>
@@ -24,6 +25,7 @@
       </header>
 
       <div id="controls" hidden>
+        <button id="sat-btn" class="pill" title="Toggle satellite imagery (M)">Satellite</button>
         <button id="borders-btn" class="pill" title="Toggle borders (B)">Borders</button>
         <button id="recenter-btn" class="pill" title="Reset view (R)">Reset view</button>
         <button id="zoom-in" class="pill icon" title="Zoom in">+</button>
@@ -33,6 +35,13 @@
       <div id="action-bar" hidden>
         <div id="result-text"></div>
         <button id="action-btn" class="primary"></button>
+      </div>
+
+      <div id="attribution" hidden>
+        Imagery: Sentinel-2 cloudless 2024 by
+        <a href="https://s2maps.eu" target="_blank" rel="noopener">EOX IT Services GmbH</a>
+        (contains modified Copernicus Sentinel data),
+        <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>
       </div>
 
       <div id="summary" class="overlay" hidden>
@@ -81,6 +90,7 @@
 
           <section>
             <h3>Options</h3>
+            <label class="check"><input type="checkbox" id="opt-satellite" /> Satellite imagery</label>
             <label class="check"><input type="checkbox" id="opt-borders" /> Show borders</label>
             <label class="check"><input type="checkbox" id="opt-confirm" /> Confirm each guess (tap to place, then lock in)</label>
           </section>

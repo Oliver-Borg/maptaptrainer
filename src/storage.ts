@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   country: "JPN",
   difficulty: { type: "ramp" },
   borders: false,
+  satellite: true,
   confirm: true,
 };
 

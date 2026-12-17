@@ -11,6 +11,7 @@ import {
 import type { Feature } from "geojson";
 import type { GameData } from "../data/load";
 import type { LonLat } from "../game/types";
+import { SatelliteLayer } from "./satellite";
 
 export interface Overlay {
   /** Unconfirmed pin while the player is still deciding. */
@@ -29,7 +30,7 @@ interface View {
 }
 
 const MIN_ZOOM = 0.8;
-const MAX_ZOOM = 60;
+const MAX_ZOOM = 2000;
 const TAP_SLOP_PX = 6;
 const REVEAL_MAX_ZOOM = 6;
 
@@ -42,6 +43,8 @@ const COLORS = {
   coast: "#7c7357",
   border: "rgba(80,60,40,0.75)",
   stateBorder: "rgba(80,60,40,0.5)",
+  satBorder: "rgba(255,255,255,0.7)",
+  satStateBorder: "rgba(255,255,255,0.45)",
   highlightFill: "rgba(255,170,40,0.45)",
   highlightStroke: "#ff9d00",
   guess: "#e5484d",
@@ -55,6 +58,8 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 export class Globe {
   borders = false;
   stateLines = false;
+  /** Satellite imagery when available, otherwise the simple vector map. */
+  satellite = true;
   overlay: Overlay = {};
   onTap: (lonlat: LonLat) => void = () => {};
 
@@ -70,12 +75,22 @@ export class Globe {
   private pinchDist = 0;
   private queued = false;
   private landCollection: GeoPermissibleObjects;
+  private sat: SatelliteLayer | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
     private data: GameData,
+    satCanvas?: HTMLCanvasElement,
   ) {
     this.ctx = canvas.getContext("2d")!;
+    if (satCanvas) {
+      try {
+        this.sat = new SatelliteLayer(satCanvas, COLORS.space, () => this.requestDraw());
+      } catch (e) {
+        console.warn("Satellite view unavailable:", e);
+        satCanvas.hidden = true;
+      }
+    }
     this.landCollection = { type: "FeatureCollection", features: data.countries };
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
@@ -98,12 +113,13 @@ export class Globe {
   frameReveal(guess: LonLat, answer: LonLat, area?: Feature) {
     const mid = geoInterpolate(guess, answer)(0.5) as LonLat;
     const line: GeoPermissibleObjects = { type: "LineString", coordinates: [guess, answer] };
-    const fit = this.viewFor(area ? { type: "GeometryCollection", geometries: [line as never, area.geometry] } : line, mid);
+    // Extra padding so pins stay clear of the prompt and the bottom bar.
+    const fit = this.viewFor(area ? { type: "GeometryCollection", geometries: [line as never, area.geometry] } : line, mid, 0.55);
     // Zoom in to show close misses, but not so far that the context is lost.
     this.go({ rotate: fit.rotate, zoom: Math.min(fit.zoom, Math.max(this.view.zoom, REVEAL_MAX_ZOOM)) });
   }
 
-  private viewFor(obj: GeoPermissibleObjects, center?: LonLat): View {
+  private viewFor(obj: GeoPermissibleObjects, center?: LonLat, pad = 0.8): View {
     if (!center) {
       const [[x0, y0], [x1, y1]] = geoBounds(obj);
       let cx = (x0 + x1) / 2;
@@ -117,7 +133,6 @@ export class Globe {
       .scale(1)
       .translate([0, 0]);
     const [[bx0, by0], [bx1, by1]] = geoPath(p).bounds(obj);
-    const pad = 0.8;
     const s = Math.min((this.width * pad) / Math.max(bx1 - bx0, 1e-6), (this.height * pad) / Math.max(by1 - by0, 1e-6));
     const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s / this.baseScale));
     return { rotate, zoom };
@@ -157,10 +172,27 @@ export class Globe {
     this.requestDraw();
   }
 
-  zoomBy(factor: number) {
+  /** Zoom by a factor, keeping the point under `anchor` (CSS px) fixed when given. */
+  zoomBy(factor: number, anchor?: [number, number]) {
+    const ll = anchor ? this.invert(anchor[0], anchor[1]) : null;
     this.view.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.view.zoom * factor));
+    if (ll && anchor) {
+      // Rotate so the anchored point lands back under the cursor (two passes converge).
+      for (let i = 0; i < 2; i++) {
+        this.applyView();
+        const p = this.projection(ll);
+        if (!p) break;
+        const sens = 180 / (Math.PI * this.baseScale * this.view.zoom);
+        const latScale = Math.max(0.2, Math.cos((this.view.rotate[1] * Math.PI) / 180) || 1);
+        this.view.rotate = [
+          this.view.rotate[0] + ((anchor[0] - p[0]) * sens) / latScale,
+          Math.max(-90, Math.min(90, this.view.rotate[1] - (anchor[1] - p[1]) * sens)),
+        ];
+      }
+    }
     this.requestDraw();
   }
+
 
   // ---- input ----
 
@@ -194,7 +226,9 @@ export class Globe {
 
       if (this.pointers.size >= 2) {
         const d = this.currentPinchDist();
-        if (this.pinchDist > 0) this.zoomBy(d / this.pinchDist);
+        const [a, b] = [...this.pointers.values()];
+        const rect = c.getBoundingClientRect();
+        if (this.pinchDist > 0) this.zoomBy(d / this.pinchDist, [(a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top]);
         this.pinchDist = d;
         return;
       }
@@ -223,7 +257,8 @@ export class Globe {
       "wheel",
       (e) => {
         e.preventDefault();
-        this.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+        const rect = c.getBoundingClientRect();
+        this.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), [e.clientX - rect.left, e.clientY - rect.top]);
       },
       { passive: false },
     );
@@ -261,7 +296,12 @@ export class Globe {
     this.projection
       .rotate(this.view.rotate)
       .scale(this.baseScale * this.view.zoom)
-      .translate([this.width / 2, this.height / 2]);
+      .translate([this.width / 2, this.height / 2])
+      // Skip geometry off screen; matters when zoomed in far.
+      .clipExtent([
+        [-10, -10],
+        [this.width + 10, this.height + 10],
+      ]);
   }
 
   requestDraw() {
@@ -278,14 +318,40 @@ export class Globe {
     return geoDistance(ll, center) < Math.PI / 2 - 1e-3;
   }
 
+  /** True when the imagery is drawn underneath and the vector base map is skipped. */
+  get satelliteActive() {
+    return this.satellite && !!this.sat?.ready;
+  }
+
   draw() {
     const { ctx } = this;
     this.applyView();
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const path = geoPath(this.projection, ctx);
+    const sat = this.satelliteActive;
+
+    if (sat) {
+      this.sat!.render({
+        width: this.width,
+        height: this.height,
+        dpr: this.dpr,
+        translate: this.projection.translate(),
+        scale: this.projection.scale(),
+        rotate: this.view.rotate,
+        projection: this.projection,
+      });
+      ctx.clearRect(0, 0, this.width, this.height);
+    } else {
+      this.drawVectorBase(path);
+    }
+
+    this.drawOverlays(path, sat);
+  }
+
+  private drawVectorBase(path: ReturnType<typeof geoPath>) {
+    const { ctx } = this;
     ctx.fillStyle = COLORS.space;
     ctx.fillRect(0, 0, this.width, this.height);
-
-    const path = geoPath(this.projection, ctx);
     const r = this.projection.scale();
     const [cx, cy] = this.projection.translate();
 
@@ -309,6 +375,15 @@ export class Globe {
     ctx.fillStyle = COLORS.land;
     ctx.fill();
 
+    ctx.beginPath();
+    path(this.data.coastline);
+    ctx.strokeStyle = COLORS.coast;
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+
+  private drawOverlays(path: ReturnType<typeof geoPath>, sat: boolean) {
+    const { ctx } = this;
     if (this.overlay.highlight) {
       ctx.beginPath();
       path(this.overlay.highlight);
@@ -319,23 +394,17 @@ export class Globe {
     if (this.borders && this.stateLines) {
       ctx.beginPath();
       path(this.data.stateBorders);
-      ctx.strokeStyle = COLORS.stateBorder;
+      ctx.strokeStyle = sat ? COLORS.satStateBorder : COLORS.stateBorder;
       ctx.lineWidth = 0.7;
       ctx.stroke();
     }
     if (this.borders) {
       ctx.beginPath();
       path(this.data.countryBorders);
-      ctx.strokeStyle = COLORS.border;
+      ctx.strokeStyle = sat ? COLORS.satBorder : COLORS.border;
       ctx.lineWidth = 0.9;
       ctx.stroke();
     }
-
-    ctx.beginPath();
-    path(this.data.coastline);
-    ctx.strokeStyle = COLORS.coast;
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
 
     if (this.overlay.highlight) {
       ctx.beginPath();

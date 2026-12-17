@@ -28,7 +28,7 @@ function loadTestData(): GameData {
 }
 
 const data = loadTestData();
-const base: Settings = { mode: "world-cities", country: "JPN", difficulty: { type: "ramp" }, borders: false, confirm: true };
+const base: Settings = { mode: "world-cities", country: "JPN", difficulty: { type: "ramp" }, borders: false, satellite: true, confirm: true };
 
 describe("data + pools", () => {
   it("has the expected shapes", () => {

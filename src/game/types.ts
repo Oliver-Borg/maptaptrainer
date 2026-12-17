@@ -25,6 +25,8 @@ export interface Settings {
   country: string;
   difficulty: Difficulty;
   borders: boolean;
+  /** Satellite imagery base map instead of the simple vector map. */
+  satellite: boolean;
   /** Tap places a pin, a second action confirms it. */
   confirm: boolean;
 }

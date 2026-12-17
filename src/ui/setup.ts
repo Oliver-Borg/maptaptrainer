@@ -130,6 +130,8 @@ export class SetupScreen {
     // Options
     const borders = $<HTMLInputElement>("opt-borders");
     borders.addEventListener("change", () => (this.settings.borders = borders.checked));
+    const satellite = $<HTMLInputElement>("opt-satellite");
+    satellite.addEventListener("change", () => (this.settings.satellite = satellite.checked));
     const confirm = $<HTMLInputElement>("opt-confirm");
     confirm.addEventListener("change", () => (this.settings.confirm = confirm.checked));
 
@@ -163,6 +165,7 @@ export class SetupScreen {
     $("diff-hint").textContent = DIFF_HINTS[s.difficulty.type];
     $<HTMLInputElement>("opt-borders").checked = s.borders;
     $<HTMLInputElement>("opt-confirm").checked = s.confirm;
+    $<HTMLInputElement>("opt-satellite").checked = s.satellite;
 
     const best = getBest(runKey(s));
     $("best-line").textContent = best === null ? "" : `Best set with these settings: ${best} / 500`;
