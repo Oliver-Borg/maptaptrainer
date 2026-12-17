@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <title>Globe Trainer</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="globe"></canvas>
+
+      <header id="hud" hidden>
+        <button id="menu-btn" class="icon-btn" title="Settings (Esc)">☰</button>
+        <div id="prompt">
+          <div id="prompt-label">Find</div>
+          <div id="prompt-name"></div>
+          <div id="prompt-sub"></div>
+        </div>
+        <div id="hud-right">
+          <div id="set-progress"></div>
+          <div id="set-score"></div>
+        </div>
+      </header>
+
+      <div id="controls" hidden>
+        <button id="borders-btn" class="pill" title="Toggle borders (B)">Borders</button>
+        <button id="recenter-btn" class="pill" title="Reset view (R)">Reset view</button>
+        <button id="zoom-in" class="pill icon" title="Zoom in">+</button>
+        <button id="zoom-out" class="pill icon" title="Zoom out">−</button>
+      </div>
+
+      <div id="action-bar" hidden>
+        <div id="result-text"></div>
+        <button id="action-btn" class="primary"></button>
+      </div>
+
+      <div id="summary" class="overlay" hidden>
+        <div class="card">
+          <h2 id="summary-title"></h2>
+          <div id="summary-score"></div>
+          <ol id="summary-list"></ol>
+          <div id="summary-stats"></div>
+          <div class="row">
+            <button id="summary-menu" class="secondary">Change settings</button>
+            <button id="summary-next" class="primary">Next set ↵</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="setup" class="overlay">
+        <div class="card">
+          <h1>Globe Trainer</h1>
+          <p class="tagline">Endless geography practice. Five prompts per set. Tap the map, score by distance.</p>
+
+          <section>
+            <h3>Mode</h3>
+            <div class="segmented" id="mode-group">
+              <label><input type="radio" name="mode" value="world-cities" /> World cities</label>
+              <label><input type="radio" name="mode" value="countries" /> Countries</label>
+              <label><input type="radio" name="mode" value="country-cities" /> Cities in a country</label>
+              <label><input type="radio" name="mode" value="us-states" /> US states</label>
+            </div>
+            <div id="country-picker" hidden>
+              <input id="country-search" type="search" placeholder="Search countries…" autocomplete="off" />
+              <select id="country-select" size="6"></select>
+            </div>
+          </section>
+
+          <section>
+            <h3>Difficulty</h3>
+            <div class="segmented" id="diff-type-group">
+              <label><input type="radio" name="diff-type" value="ramp" /> Ramp (easy → expert)</label>
+              <label><input type="radio" name="diff-type" value="fixed" /> Fixed</label>
+              <label><input type="radio" name="diff-type" value="mix" /> Custom mix</label>
+            </div>
+            <div id="fixed-tier" class="segmented small" hidden></div>
+            <div id="mix-weights" hidden></div>
+            <p class="hint" id="diff-hint"></p>
+          </section>
+
+          <section>
+            <h3>Options</h3>
+            <label class="check"><input type="checkbox" id="opt-borders" /> Show borders</label>
+            <label class="check"><input type="checkbox" id="opt-confirm" /> Confirm each guess (tap to place, then lock in)</label>
+          </section>
+
+          <div class="row">
+            <span id="best-line" class="hint"></span>
+            <span>
+              <button id="resume-btn" class="secondary" hidden>Resume</button>
+              <button id="start-btn" class="primary">Start ↵</button>
+            </span>
+          </div>
+
+          <details id="misses">
+            <summary>Most missed</summary>
+            <ol id="misses-list"></ol>
+            <button id="clear-misses" class="link">Clear</button>
+          </details>
+        </div>
+      </div>
+
+      <div id="loading" class="overlay"><div class="card">Loading map data…</div></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
